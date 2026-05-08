@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Modal } from "./Modal";
 import { AttachmentUploader } from "./AttachmentUploader";
 import { ImageLightbox } from "./ImageLightbox";
@@ -30,25 +30,16 @@ export function TaskDetailModal({ task, onClose, onUpdated }: Props) {
   const [attachments, setAttachments] = useState<TaskAttachment[]>([]);
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
-  const isOpen = task !== null;
-
-  function syncState(t: Task) {
-    setTitle(t.title);
-    setDescription(t.description || "");
-    setLabel(t.label || "");
-    setEstimatedDate(t.estimatedDate ? t.estimatedDate.slice(0, 10) : "");
-    setAttachments(t.attachments || []);
-    setError("");
-  }
-
-  const prevTaskRef = useState<string | null>(null);
-  if (task && task.id !== prevTaskRef[0]) {
-    prevTaskRef[0] = task.id;
-    syncState(task);
-  }
-  if (!task && prevTaskRef[0] !== null) {
-    prevTaskRef[0] = null;
-  }
+  useEffect(() => {
+    if (task) {
+      setTitle(task.title);
+      setDescription(task.description || "");
+      setLabel(task.label || "");
+      setEstimatedDate(task.estimatedDate ? task.estimatedDate.slice(0, 10) : "");
+      setAttachments(task.attachments || []);
+      setError("");
+    }
+  }, [task]);
 
   async function handleSave() {
     if (!task) return;
@@ -92,7 +83,7 @@ export function TaskDetailModal({ task, onClose, onUpdated }: Props) {
 
   return (
     <>
-      <Modal open={isOpen} onClose={onClose} title="Detalle de tarea">
+      <Modal open={task !== null} onClose={onClose} title="Detalle de tarea">
         {task && (
           <div className="space-y-3">
             <div>

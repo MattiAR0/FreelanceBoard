@@ -49,13 +49,24 @@ export function TaskCard({ task, isOverlay, onTaskClick }: Props) {
       style={style}
       {...attributes}
       {...listeners}
-      onDoubleClick={onTaskClick}
-      className={`cursor-grab select-none rounded-lg border bg-white transition overflow-hidden ${
+      className={`group/card relative cursor-grab select-none rounded-lg border bg-white transition overflow-hidden ${
         isDragging
           ? "border-amber-300 opacity-40"
           : "border-stone-150 hover:border-stone-300"
       } ${isOverlay ? "rotate-[2deg] shadow-lg shadow-stone-200/80 border-amber-300" : "shadow-none"}`}
     >
+      {onTaskClick && !isOverlay && (
+        <button
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => { e.stopPropagation(); e.preventDefault(); onTaskClick(); }}
+          className="absolute top-1.5 right-1.5 z-10 flex h-6 w-6 items-center justify-center rounded-md bg-white/80 text-stone-400 opacity-0 shadow-sm backdrop-blur-sm transition hover:bg-white hover:text-stone-700 group-hover/card:opacity-100"
+          title="Ver detalle / adjuntar imágenes"
+        >
+          <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M8.5 1.5l2 2M1.5 8.5l-.5 2.5 2.5-.5 7-7-2-2-7 7z" />
+          </svg>
+        </button>
+      )}
       {firstThumb && (
         <div className="h-24 w-full bg-stone-100">
           <img
