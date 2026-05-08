@@ -107,56 +107,68 @@ export function DashboardPage() {
         </div>
       ) : (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-          {projects.map((p) => {
-            const tag = STATUS_TAG[p.status] ?? STATUS_TAG.ACTIVE;
-            return (
-              <div
-                key={p.id}
-                className="group relative overflow-hidden rounded-xl border border-stone-200/80 bg-white transition hover:border-stone-300 hover:shadow-sm"
-              >
-                <div className="absolute left-0 top-0 h-full w-1 rounded-l-xl bg-amber-400 opacity-0 transition-opacity group-hover:opacity-100" />
+          {projects.map((p) => (
+            <div
+              key={p.id}
+              className="group relative flex flex-col overflow-hidden rounded-xl border border-stone-200/80 bg-white transition hover:border-stone-300 hover:shadow-sm"
+            >
+              <div className="absolute left-0 top-0 h-full w-1 rounded-l-xl bg-amber-400 opacity-0 transition-opacity group-hover:opacity-100" />
+
+              <Link to={`/proyecto/${p.id}`} className="block flex-1 p-5 pb-3">
+                <h3 className="mb-1 font-semibold text-[#1a1a2e] group-hover:text-amber-600 transition-colors">
+                  {p.name}
+                </h3>
+
+                {p.description && (
+                  <p className="mb-3 line-clamp-2 text-sm leading-relaxed text-stone-500">
+                    {p.description}
+                  </p>
+                )}
+
+                <div className="flex items-center gap-3 text-xs text-stone-400">
+                  {p.client && (
+                    <span className="flex items-center gap-1">
+                      <span className="inline-block h-4 w-4 rounded-full bg-stone-200 text-center text-[9px] font-bold leading-4 text-stone-500">
+                        {p.client.name[0]}
+                      </span>
+                      {p.client.name}
+                    </span>
+                  )}
+                  <span>{p._count.tasks} tarea{p._count.tasks !== 1 ? "s" : ""}</span>
+                </div>
+              </Link>
+
+              <div className="flex items-center justify-between border-t border-stone-100 px-5 py-2.5">
+                <select
+                  value={p.status}
+                  onChange={async (e) => {
+                    const newStatus = e.target.value;
+                    setProjects((prev) => prev.map((proj) => proj.id === p.id ? { ...proj, status: newStatus } : proj));
+                    await apiFetch(`/projects/${p.id}`, {
+                      method: "PUT",
+                      body: JSON.stringify({ status: newStatus }),
+                    });
+                  }}
+                  className={`cursor-pointer rounded-full border-0 py-0.5 pl-2 pr-6 text-[11px] font-medium focus:ring-2 focus:ring-amber-100 focus:outline-none ${(STATUS_TAG[p.status] ?? STATUS_TAG.ACTIVE).cls}`}
+                >
+                  <option value="ACTIVE">Activo</option>
+                  <option value="PAUSED">Pausado</option>
+                  <option value="COMPLETED">Completado</option>
+                  <option value="ARCHIVED">Archivado</option>
+                </select>
 
                 <button
                   onClick={() => setConfirmDeleteId(p.id)}
-                  className="absolute top-3 right-3 z-10 flex h-7 w-7 items-center justify-center rounded-lg text-stone-300 opacity-0 transition hover:bg-red-50 hover:text-red-500 group-hover:opacity-100"
+                  className="flex h-7 w-7 items-center justify-center rounded-lg text-stone-300 transition hover:bg-red-50 hover:text-red-500"
                   title="Eliminar proyecto"
                 >
                   <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M2.5 4h9M5 4V2.5h4V4M3.5 4v7.5a1 1 0 001 1h5a1 1 0 001-1V4" />
                   </svg>
                 </button>
-
-                <Link to={`/proyecto/${p.id}`} className="block p-5">
-                  <div className="mb-3 flex items-start justify-between">
-                    <h3 className="font-semibold text-[#1a1a2e] group-hover:text-amber-600 transition-colors">
-                      {p.name}
-                    </h3>
-                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${tag.cls}`}>
-                      {tag.label}
-                    </span>
-                  </div>
-
-                  {p.description && (
-                    <p className="mb-4 line-clamp-2 text-sm leading-relaxed text-stone-500">
-                      {p.description}
-                    </p>
-                  )}
-
-                  <div className="flex items-center gap-3 text-xs text-stone-400">
-                    {p.client && (
-                      <span className="flex items-center gap-1">
-                        <span className="inline-block h-4 w-4 rounded-full bg-stone-200 text-center text-[9px] font-bold leading-4 text-stone-500">
-                          {p.client.name[0]}
-                        </span>
-                        {p.client.name}
-                      </span>
-                    )}
-                    <span>{p._count.tasks} tarea{p._count.tasks !== 1 ? "s" : ""}</span>
-                  </div>
-                </Link>
               </div>
-            );
-          })}
+            </div>
+          ))}
         </div>
       )}
 

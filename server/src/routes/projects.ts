@@ -63,6 +63,47 @@ projectsRouter.post("/", async (req: AuthRequest, res: Response) => {
   }
 });
 
+const projectUpdateSchema = z.object({
+  name: z.string().min(1).optional(),
+  description: z.string().optional(),
+  status: z.enum(["ACTIVE", "PAUSED", "COMPLETED", "ARCHIVED"]).optional(),
+  clientId: z.string().nullable().optional(),
+});
+
+projectsRouter.put("/:id", async (req: AuthRequest, res: Response) => {
+  try {
+    const id = req.params.id as string;
+    const data = projectUpdateSchema.parse(req.body);
+
+    const project = await prisma.project.findFirst({
+      where: { id, userId: req.userId! },
+    });
+
+    if (!project) {
+      res.status(404).json({ error: "Proyecto no encontrado" });
+      return;
+    }
+
+    const updated = await prisma.project.update({
+      where: { id },
+      data,
+      include: {
+        client: { select: { id: true, name: true } },
+        _count: { select: { tasks: true } },
+      },
+    });
+
+    res.json(updated);
+  } catch (err) {
+    if (err instanceof z.ZodError) {
+      res.status(400).json({ error: "Datos inválidos", details: err.flatten().fieldErrors });
+      return;
+    }
+    console.error(err);
+    res.status(500).json({ error: "Error interno" });
+  }
+});
+
 projectsRouter.delete("/:id", async (req: AuthRequest, res: Response) => {
   const id = req.params.id as string;
   const project = await prisma.project.findFirst({
