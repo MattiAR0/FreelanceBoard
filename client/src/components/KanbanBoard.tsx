@@ -15,7 +15,7 @@ import { KanbanColumn } from "./KanbanColumn";
 import { TaskCard } from "./TaskCard";
 import { TaskDetailModal } from "./TaskDetailModal";
 import { Modal } from "./Modal";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, apiUpload } from "@/lib/api";
 
 export type TaskStatus = "TODO" | "IN_PROGRESS" | "IN_REVIEW" | "DONE";
 
@@ -226,10 +226,22 @@ function NewTaskModal({
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [label, setLabel] = useState("");
+  const [pendingFiles, setPendingFiles] = useState<File[]>([]);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
+  const fileInputRef = useState<HTMLInputElement | null>(null);
 
   const columnName = COLUMNS.find((c) => c.id === status)?.title ?? "";
+
+  function handleFilesSelected(files: FileList | null) {
+    if (!files) return;
+    const images = Array.from(files).filter((f) => f.type.startsWith("image/"));
+    setPendingFiles((prev) => [...prev, ...images].slice(0, 10));
+  }
+
+  function removePendingFile(index: number) {
+    setPendingFiles((prev) => prev.filter((_, i) => i !== index));
+  }
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -256,10 +268,22 @@ function NewTaskModal({
       return;
     }
 
-    const task = await res.json();
+    let task = await res.json();
+
+    if (pendingFiles.length > 0) {
+      const formData = new FormData();
+      pendingFiles.forEach((f) => formData.append("images", f));
+      const uploadRes = await apiUpload(`/tasks/${task.id}/attachments`, formData);
+      if (uploadRes.ok) {
+        const attachments = await uploadRes.json();
+        task = { ...task, attachments };
+      }
+    }
+
     setTitle("");
     setDescription("");
     setLabel("");
+    setPendingFiles([]);
     setSaving(false);
     onCreated(task);
   }
@@ -300,6 +324,56 @@ function NewTaskModal({
           </select>
         </div>
 
+        <div>
+          <label className="mb-1.5 block text-xs font-medium text-stone-600">
+            Imágenes {pendingFiles.length > 0 && `(${pendingFiles.length})`}
+          </label>
+
+          {pendingFiles.length > 0 && (
+            <div className="mb-2 flex flex-wrap gap-2">
+              {pendingFiles.map((file, idx) => (
+                <div key={idx} className="group relative h-14 w-14 overflow-hidden rounded-lg border border-stone-200">
+                  <img
+                    src={URL.createObjectURL(file)}
+                    alt={file.name}
+                    className="h-full w-full object-cover"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => removePendingFile(idx)}
+                    className="absolute top-0.5 right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-black/60 text-white opacity-0 transition group-hover:opacity-100 hover:bg-red-500"
+                  >
+                    <svg width="6" height="6" viewBox="0 0 6 6" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round">
+                      <path d="M1 1l4 4M5 1l-4 4" />
+                    </svg>
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {pendingFiles.length < 10 && (
+            <div
+              onClick={() => fileInputRef[0]?.click()}
+              className="flex cursor-pointer items-center gap-2 rounded-lg border-2 border-dashed border-stone-200 bg-stone-50 px-3 py-2.5 transition hover:border-stone-300 hover:bg-stone-100"
+            >
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className="text-stone-400">
+                <rect x="2" y="2" width="12" height="12" rx="1.5" />
+                <path d="M2 11l3-3 2.5 2.5L11 7l3 3" />
+              </svg>
+              <span className="text-xs text-stone-500">Agregar imágenes</span>
+              <input
+                ref={(el) => { fileInputRef[0] = el; }}
+                type="file"
+                multiple
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => handleFilesSelected(e.target.files)}
+              />
+            </div>
+          )}
+        </div>
+
         {error && <p className="text-sm text-red-600">{error}</p>}
 
         <div className="flex justify-end gap-2 pt-2">
@@ -315,7 +389,9 @@ function NewTaskModal({
             disabled={saving}
             className="rounded-lg bg-[#1a1a2e] px-4 py-2 text-xs font-medium text-white transition hover:bg-[#16162b] disabled:opacity-50"
           >
-            {saving ? "Creando..." : "Crear tarea"}
+            {saving
+              ? pendingFiles.length > 0 ? "Creando y subiendo..." : "Creando..."
+              : "Crear tarea"}
           </button>
         </div>
       </form>

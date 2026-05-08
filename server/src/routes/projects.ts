@@ -63,6 +63,21 @@ projectsRouter.post("/", async (req: AuthRequest, res: Response) => {
   }
 });
 
+projectsRouter.delete("/:id", async (req: AuthRequest, res: Response) => {
+  const id = req.params.id as string;
+  const project = await prisma.project.findFirst({
+    where: { id, userId: req.userId! },
+  });
+
+  if (!project) {
+    res.status(404).json({ error: "Proyecto no encontrado" });
+    return;
+  }
+
+  await prisma.project.delete({ where: { id } });
+  res.json({ message: "Proyecto eliminado" });
+});
+
 projectsRouter.get("/:id/tasks", async (req: AuthRequest, res: Response) => {
   const id = req.params.id as string;
   const project = await prisma.project.findFirst({

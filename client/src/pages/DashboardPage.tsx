@@ -38,6 +38,8 @@ export function DashboardPage() {
   const [clients, setClients] = useState<ClientOption[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
 
   const loadProjects = useCallback(() => {
     apiFetch("/projects")
@@ -50,6 +52,16 @@ export function DashboardPage() {
     loadProjects();
     apiFetch("/clients").then((r) => r.json()).then(setClients);
   }, [loadProjects]);
+
+  async function handleDeleteProject(id: string) {
+    setDeletingId(id);
+    const res = await apiFetch(`/projects/${id}`, { method: "DELETE" });
+    if (res.ok) {
+      setProjects((prev) => prev.filter((p) => p.id !== id));
+    }
+    setDeletingId(null);
+    setConfirmDeleteId(null);
+  }
 
   const firstName = user?.name.split(" ")[0];
   const activeCount = projects.filter((p) => p.status === "ACTIVE").length;
@@ -98,40 +110,51 @@ export function DashboardPage() {
           {projects.map((p) => {
             const tag = STATUS_TAG[p.status] ?? STATUS_TAG.ACTIVE;
             return (
-              <Link
+              <div
                 key={p.id}
-                to={`/proyecto/${p.id}`}
-                className="group relative overflow-hidden rounded-xl border border-stone-200/80 bg-white p-5 transition hover:border-stone-300 hover:shadow-sm"
+                className="group relative overflow-hidden rounded-xl border border-stone-200/80 bg-white transition hover:border-stone-300 hover:shadow-sm"
               >
                 <div className="absolute left-0 top-0 h-full w-1 rounded-l-xl bg-amber-400 opacity-0 transition-opacity group-hover:opacity-100" />
 
-                <div className="mb-3 flex items-start justify-between">
-                  <h3 className="font-semibold text-[#1a1a2e] group-hover:text-amber-600 transition-colors">
-                    {p.name}
-                  </h3>
-                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${tag.cls}`}>
-                    {tag.label}
-                  </span>
-                </div>
+                <button
+                  onClick={() => setConfirmDeleteId(p.id)}
+                  className="absolute top-3 right-3 z-10 flex h-7 w-7 items-center justify-center rounded-lg text-stone-300 opacity-0 transition hover:bg-red-50 hover:text-red-500 group-hover:opacity-100"
+                  title="Eliminar proyecto"
+                >
+                  <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M2.5 4h9M5 4V2.5h4V4M3.5 4v7.5a1 1 0 001 1h5a1 1 0 001-1V4" />
+                  </svg>
+                </button>
 
-                {p.description && (
-                  <p className="mb-4 line-clamp-2 text-sm leading-relaxed text-stone-500">
-                    {p.description}
-                  </p>
-                )}
-
-                <div className="flex items-center gap-3 text-xs text-stone-400">
-                  {p.client && (
-                    <span className="flex items-center gap-1">
-                      <span className="inline-block h-4 w-4 rounded-full bg-stone-200 text-center text-[9px] font-bold leading-4 text-stone-500">
-                        {p.client.name[0]}
-                      </span>
-                      {p.client.name}
+                <Link to={`/proyecto/${p.id}`} className="block p-5">
+                  <div className="mb-3 flex items-start justify-between">
+                    <h3 className="font-semibold text-[#1a1a2e] group-hover:text-amber-600 transition-colors">
+                      {p.name}
+                    </h3>
+                    <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${tag.cls}`}>
+                      {tag.label}
                     </span>
+                  </div>
+
+                  {p.description && (
+                    <p className="mb-4 line-clamp-2 text-sm leading-relaxed text-stone-500">
+                      {p.description}
+                    </p>
                   )}
-                  <span>{p._count.tasks} tarea{p._count.tasks !== 1 ? "s" : ""}</span>
-                </div>
-              </Link>
+
+                  <div className="flex items-center gap-3 text-xs text-stone-400">
+                    {p.client && (
+                      <span className="flex items-center gap-1">
+                        <span className="inline-block h-4 w-4 rounded-full bg-stone-200 text-center text-[9px] font-bold leading-4 text-stone-500">
+                          {p.client.name[0]}
+                        </span>
+                        {p.client.name}
+                      </span>
+                    )}
+                    <span>{p._count.tasks} tarea{p._count.tasks !== 1 ? "s" : ""}</span>
+                  </div>
+                </Link>
+              </div>
             );
           })}
         </div>
@@ -143,6 +166,31 @@ export function DashboardPage() {
         onClose={() => setShowModal(false)}
         onCreated={() => { setShowModal(false); loadProjects(); }}
       />
+
+      <Modal
+        open={confirmDeleteId !== null}
+        onClose={() => setConfirmDeleteId(null)}
+        title="Eliminar proyecto"
+      >
+        <p className="text-sm text-stone-600">
+          Se eliminarán todas las tareas e imágenes asociadas. Esta acción no se puede deshacer.
+        </p>
+        <div className="mt-4 flex justify-end gap-2">
+          <button
+            onClick={() => setConfirmDeleteId(null)}
+            className="rounded-lg border border-stone-200 px-4 py-2 text-xs font-medium text-stone-600 transition hover:bg-stone-50"
+          >
+            Cancelar
+          </button>
+          <button
+            onClick={() => confirmDeleteId && handleDeleteProject(confirmDeleteId)}
+            disabled={deletingId !== null}
+            className="rounded-lg bg-red-600 px-4 py-2 text-xs font-medium text-white transition hover:bg-red-700 disabled:opacity-50"
+          >
+            {deletingId ? "Eliminando..." : "Eliminar"}
+          </button>
+        </div>
+      </Modal>
     </div>
   );
 }
